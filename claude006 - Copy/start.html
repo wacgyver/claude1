@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SVP Verktøy - Start</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 24px;
+      color: #1f2937;
+      background: #f9fafb;
+    }
+    h1 { margin-bottom: 8px; }
+    p { max-width: 900px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+    }
+    .card ul {
+      margin: 8px 0 10px 18px;
+      padding: 0;
+    }
+    code {
+      background: #f3f4f6;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+    a.button {
+      display: inline-block;
+      text-decoration: none;
+      background: #2563eb;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .small {
+      font-size: 13px;
+      color: #4b5563;
+    }
+  </style>
+</head>
+<body>
+  <h1>SVP Verktøy - Startside</h1>
+  <p>Velg arbeidsflate basert på behov: rask manuell prosessering i browser, eller mer avansert løp med Python (batch, UNESCO/TEOS-10, etc.).</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1) Ren browser (ingen oppstart)</h2>
+      <ul>
+        <li>Apner direkte med dobbelklikk</li>
+        <li>Opplasting av <code>.vpd</code></li>
+        <li>Graf + nedlasting av <code>.usr</code></li>
+        <li>Utskrift til PDF fra browser</li>
+      </ul>
+      <a class="button" href="vpd_tool.html">Åpne vpd_tool.html</a>
+      <p class="small">Best for hurtig manuell kjøring.</p>
+    </div>
+
+    <div class="card">
+      <h2>2) Streamlit web-app (Python)</h2>
+      <ul>
+        <li>Mer robust backend-prosessering</li>
+        <li>Samme input/output, men via Python-motoren</li>
+      </ul>
+      <p><code>pip install -r requirements.txt</code></p>
+      <p><code>streamlit run web_app.py</code></p>
+      <p class="small">Apnes i nettleser etter oppstart.</p>
+    </div>
+
+    <div class="card">
+      <h2>3) CLI / batch</h2>
+      <ul>
+        <li>Prosesser alle <code>.vpd</code> i en mappe</li>
+        <li>Valgfri PDF per fil</li>
+      </ul>
+      <p><code>python vpd_to_usr.py --batch-dir "din-mappe" --match-existing --report-pdf "placeholder.pdf"</code></p>
+      <p class="small">Best for operativ kjøring av mange filer.</p>
+    </div>
+  </div>
+</body>
+</html>

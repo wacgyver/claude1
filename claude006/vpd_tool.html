@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VPD Tool (Browser)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; color: #1f2937; }
+    h1 { margin: 0 0 12px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+    .card { border: 1px solid #d1d5db; border-radius: 8px; padding: 12px; }
+    label { font-size: 13px; display: block; margin-bottom: 4px; color: #374151; }
+    input[type="number"], input[type="text"] { width: 140px; padding: 6px; }
+    button { padding: 8px 12px; margin-right: 8px; cursor: pointer; }
+    #status { margin: 10px 0; font-size: 14px; }
+    #preview { white-space: pre; font-family: Consolas, monospace; font-size: 12px; max-height: 260px; overflow: auto; }
+    #chart { width: 100%; max-width: 950px; height: 520px; border: 1px solid #d1d5db; border-radius: 8px; background: #fff; }
+    .small { font-size: 12px; color: #4b5563; }
+    @media print {
+      .no-print { display: none !important; }
+      body { margin: 0; }
+      #chart { border: none; height: 700px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <h1>VPD Tool (ren HTML)</h1>
+    <p class="small">
+      Åpne denne fila direkte i browser. Last opp <code>.vpd</code>, se graf, last ned <code>.usr</code>.
+      For PDF: trykk "Skriv ut/lagre PDF".
+    </p>
+  </div>
+
+  <div class="card no-print">
+    <div class="row">
+      <div>
+        <label>VPD-fil</label>
+        <input id="fileInput" type="file" accept=".vpd">
+      </div>
+      <div>
+        <label>Conductivity threshold</label>
+        <input id="conductivityThreshold" type="number" step="0.1" value="20">
+      </div>
+      <div>
+        <label>Min depth (m)</label>
+        <input id="minDepth" type="number" step="0.1" value="1.2">
+      </div>
+      <div>
+        <label>Interval (m)</label>
+        <input id="interval" type="number" step="0.05" value="0.75">
+      </div>
+      <div>
+        <label>Pressure factor</label>
+        <input id="pressureFactor" type="number" step="0.001" value="0.991">
+      </div>
+      <div>
+        <label>Drop last depth (m)</label>
+        <input id="dropLastDepth" type="number" step="0.1" value="0.8">
+      </div>
+    </div>
+    <div class="row">
+      <button id="processBtn">Prosesser</button>
+      <button id="downloadUsrBtn" disabled>Last ned USR</button>
+      <button id="printBtn" disabled>Skriv ut / lagre PDF</button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card">
+    <h3>Graf: Sound velocity vs depth</h3>
+    <svg id="chart" viewBox="0 0 950 520" preserveAspectRatio="xMidYMid meet"></svg>
+  </div>
+
+  <div class="card no-print" style="margin-top:10px;">
+    <h3>USR preview</h3>
+    <div id="preview">(ingen data enda)</div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById("fileInput");
+    const statusEl = document.getElementById("status");
+    const previewEl = document.getElementById("preview");
+    const chartEl = document.getElementById("chart");
+    const processBtn = document.getElementById("processBtn");
+    const downloadUsrBtn = document.getElementById("downloadUsrBtn");
+    const printBtn = document.getElementById("printBtn");
+
+    let generatedUsr = "";
+    let generatedFilename = "output_SVP.usr";
+    let plotted = [];
+
+    function setStatus(msg, isError = false) {
+      statusEl.textContent = msg;
+      statusEl.style.color = isError ? "#b91c1c" : "#065f46";
+    }
+
+    function parseVpd(text) {
+      const lines = text.split(/\r?\n/);
+      let inData = false;
+      let skippedUnits = false;
+      const rows = [];
+
+      for (const rawLine of lines) {
+        const line = rawLine.trimEnd();
+        if (!line) continue;
+        if (line.trim() === "[Data]") {
+          inData = true;
+          continue;
+        }
+        if (!inData) continue;
+        if (line.startsWith("Date/Time")) continue;
+        if (!skippedUnits) { skippedUnits = true; continue; }
+
+        const cols = line.split("\t");
+        if (cols.length < 8) continue;
+        const depth = parseFloat(cols[1]);
+        const pressure = parseFloat(cols[2]);
+        const conductivity = parseFloat(cols[4]);
+        const sv = parseFloat(cols[7]);
+        if ([depth, pressure, conductivity, sv].some(Number.isNaN)) continue;
+        rows.push({ depth, pressure, conductivity, sv });
+      }
+      return rows;
+    }
+
+    function processSamples(samples, cfg) {
+      const seawater = samples.filter(s => s.conductivity >= cfg.conductivityThreshold);
+      if (!seawater.length) throw new Error("Fant ingen sjøvannssegment (conductivity threshold for høy?)");
+
+      let maxIdx = 0;
+      for (let i = 1; i < seawater.length; i++) {
+        if (seawater[i].depth > seawater[maxIdx].depth) maxIdx = i;
+      }
+      const downcast = seawater.slice(0, maxIdx + 1);
+
+      const monotonic = [];
+      let lastDepth = -Infinity;
+      for (const s of downcast) {
+        if (s.depth + 0.02 < lastDepth) continue;
+        lastDepth = s.depth;
+        if (s.depth >= cfg.minDepth) monotonic.push(s);
+      }
+
+      const decimated = [];
+      let lastSelectedDepth = -Infinity;
+      for (const s of monotonic) {
+        const d = s.pressure * cfg.pressureFactor;
+        if (!decimated.length || d - lastSelectedDepth >= cfg.interval) {
+          decimated.push({ depth: d, sv: s.sv });
+          lastSelectedDepth = d;
+        }
+      }
+      if (!decimated.length) throw new Error("Ingen punkter igjen etter filtrering.");
+
+      if (cfg.dropLastDepth > 0 && decimated.length > 1) {
+        const maxDepth = Math.max(...decimated.map(d => d.depth));
+        const limit = maxDepth - cfg.dropLastDepth;
+        return decimated.filter(d => d.depth <= limit);
+      }
+      return decimated;
+    }
+
+    function buildUsr(points) {
+      const lines = ["iSURVEY 18991230_0000"];
+      for (const p of points) lines.push(`${p.depth.toFixed(3)},${p.sv.toFixed(3)}`);
+      return lines.join("\n") + "\n";
+    }
+
+    function drawChart(points) {
+      while (chartEl.firstChild) chartEl.removeChild(chartEl.firstChild);
+      if (!points.length) return;
+
+      const width = 950, height = 520;
+      const margin = { left: 80, right: 30, top: 30, bottom: 55 };
+      const xMin = Math.min(...points.map(p => p.sv));
+      const xMax = Math.max(...points.map(p => p.sv));
+      const yMin = 0;
+      const yMax = Math.max(...points.map(p => p.depth));
+      const plotW = width - margin.left - margin.right;
+      const plotH = height - margin.top - margin.bottom;
+      const xPad = Math.max((xMax - xMin) * 0.15, 0.1);
+
+      const xScale = v => margin.left + ((v - (xMin - xPad)) / ((xMax + xPad) - (xMin - xPad))) * plotW;
+      const yScale = d => margin.top + (d / (yMax || 1)) * plotH;
+
+      const bg = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      bg.setAttribute("x", margin.left);
+      bg.setAttribute("y", margin.top);
+      bg.setAttribute("width", plotW);
+      bg.setAttribute("height", plotH);
+      bg.setAttribute("fill", "#ffffff");
+      bg.setAttribute("stroke", "#d1d5db");
+      chartEl.appendChild(bg);
+
+      for (let i = 0; i <= 6; i++) {
+        const y = margin.top + (i / 6) * plotH;
+        const grid = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        grid.setAttribute("x1", margin.left);
+        grid.setAttribute("x2", margin.left + plotW);
+        grid.setAttribute("y1", y);
+        grid.setAttribute("y2", y);
+        grid.setAttribute("stroke", "#e5e7eb");
+        chartEl.appendChild(grid);
+      }
+
+      for (let i = 0; i <= 6; i++) {
+        const d = (i / 6) * yMax;
+        const y = yScale(d);
+        const txt = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        txt.setAttribute("x", margin.left - 10);
+        txt.setAttribute("y", y + 4);
+        txt.setAttribute("text-anchor", "end");
+        txt.setAttribute("font-size", "12");
+        txt.textContent = d.toFixed(1);
+        chartEl.appendChild(txt);
+      }
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      const d = points.map((p, i) => `${i ? "L" : "M"} ${xScale(p.sv).toFixed(2)} ${yScale(p.depth).toFixed(2)}`).join(" ");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "#2563eb");
+      path.setAttribute("stroke-width", "2");
+      chartEl.appendChild(path);
+
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      title.setAttribute("x", width / 2);
+      title.setAttribute("y", 20);
+      title.setAttribute("text-anchor", "middle");
+      title.setAttribute("font-size", "16");
+      title.textContent = "SVP QA (browser)";
+      chartEl.appendChild(title);
+    }
+
+    processBtn.addEventListener("click", async () => {
+      try {
+        if (!fileInput.files || !fileInput.files[0]) {
+          setStatus("Velg en .vpd-fil først.", true);
+          return;
+        }
+        const cfg = {
+          conductivityThreshold: parseFloat(document.getElementById("conductivityThreshold").value),
+          minDepth: parseFloat(document.getElementById("minDepth").value),
+          interval: parseFloat(document.getElementById("interval").value),
+          pressureFactor: parseFloat(document.getElementById("pressureFactor").value),
+          dropLastDepth: parseFloat(document.getElementById("dropLastDepth").value)
+        };
+        const file = fileInput.files[0];
+        const text = await file.text();
+        const parsed = parseVpd(text);
+        const points = processSamples(parsed, cfg);
+        generatedUsr = buildUsr(points);
+        generatedFilename = file.name.replace(/\.vpd$/i, "") + "_SVP.usr";
+        plotted = points;
+        drawChart(points);
+        previewEl.textContent = generatedUsr.split("\n").slice(0, 25).join("\n");
+        downloadUsrBtn.disabled = false;
+        printBtn.disabled = false;
+        setStatus(`Ferdig: ${points.length} punkter generert.`);
+      } catch (err) {
+        setStatus(`Feil: ${err.message}`, true);
+      }
+    });
+
+    downloadUsrBtn.addEventListener("click", () => {
+      const blob = new Blob([generatedUsr], { type: "text/plain;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = generatedFilename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    });
+
+    printBtn.addEventListener("click", () => window.print());
+  </script>
+</body>
+</html>

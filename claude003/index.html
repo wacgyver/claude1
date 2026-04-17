@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>English Match for Kids</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <section class="hero">
+      <p class="eyebrow">Learn English by playing</p>
+      <h1>Match the word to the English word</h1>
+      <p class="subtitle">
+        Pick your language pair, then tap one card from each side. Find all the matching pairs to win.
+      </p>
+    </section>
+
+    <section class="dashboard" aria-label="Game status">
+      <div class="stat stat-select">
+        <span class="stat-label">Language Pair</span>
+        <label class="visually-hidden" for="language-pair">Choose language pair</label>
+        <select id="language-pair" class="pair-select">
+          <option value="norwegian-english">Norwegian -> English</option>
+          <option value="portuguese-english">Portuguese -> English</option>
+          <option value="german-portuguese">German -> Portuguese</option>
+        </select>
+      </div>
+      <div class="stat stat-select">
+        <span class="stat-label">Practice</span>
+        <label class="visually-hidden" for="practice-mode">Choose practice mode</label>
+        <select id="practice-mode" class="pair-select">
+          <option value="words">Words</option>
+          <option value="sentences">Sentences</option>
+          <option value="build-sentences">Build Sentences</option>
+        </select>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Matches</span>
+        <strong><span id="matches">0</span>/<span id="total-pairs">0</span></strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Round</span>
+        <strong id="round">1</strong>
+      </div>
+      <button id="new-round" class="secondary-button" type="button">New Round</button>
+    </section>
+
+    <section class="message-panel" aria-live="polite">
+      <p id="message">Choose one Norwegian item and one English item.</p>
+    </section>
+
+    <section id="matching-board" class="board" aria-label="Word matching board">
+      <div>
+        <h2 id="left-language-title">Norwegian</h2>
+        <div id="left-language-column" class="card-grid"></div>
+      </div>
+      <div>
+        <h2 id="right-language-title">English</h2>
+        <div id="english-column" class="card-grid"></div>
+      </div>
+    </section>
+
+    <section id="sentence-builder" class="builder" aria-label="Sentence builder" hidden>
+      <h2>Build the translated sentence</h2>
+      <p><strong id="builder-source-language">Norwegian</strong>: <span id="builder-source-text"></span></p>
+      <p><strong id="builder-target-language">English</strong>: Tap words in the right order.</p>
+
+      <div class="builder-box">
+        <h3>Your sentence</h3>
+        <div id="builder-answer" class="token-row" aria-live="polite"></div>
+      </div>
+
+      <div class="builder-box">
+        <h3>Word bank</h3>
+        <div id="builder-bank" class="token-row"></div>
+      </div>
+
+      <div class="builder-actions">
+        <button id="builder-check" class="secondary-button" type="button">Check Sentence</button>
+        <button id="builder-reset" class="secondary-button secondary-light" type="button">Reset</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

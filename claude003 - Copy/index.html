@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>English Match for Kids</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <section class="hero">
+      <p class="eyebrow">Learn English by playing</p>
+      <h1>Match the Norwegian word to the English word</h1>
+      <p class="subtitle">
+        Tap one card from each side. Find all the matching pairs to win the round.
+      </p>
+    </section>
+
+    <section class="dashboard" aria-label="Game status">
+      <div class="stat">
+        <span class="stat-label">Score</span>
+        <strong id="score">0</strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Matches</span>
+        <strong><span id="matches">0</span>/<span id="total-pairs">0</span></strong>
+      </div>
+      <div class="stat">
+        <span class="stat-label">Round</span>
+        <strong id="round">1</strong>
+      </div>
+      <button id="new-round" class="secondary-button" type="button">New Round</button>
+    </section>
+
+    <section class="message-panel" aria-live="polite">
+      <p id="message">Choose one Norwegian word and one English word.</p>
+    </section>
+
+    <section class="board" aria-label="Word matching board">
+      <div>
+        <h2>Norwegian</h2>
+        <div id="norwegian-column" class="card-grid"></div>
+      </div>
+      <div>
+        <h2>English</h2>
+        <div id="english-column" class="card-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
